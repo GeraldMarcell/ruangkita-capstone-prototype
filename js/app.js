@@ -141,7 +141,7 @@
         </div>
         <p class="form-error" id="form-error" role="alert"></p>
         <button class="button-primary button-wide" type="submit">Cari ruangan</button>
-        <p class="form-hint">Layanan Senin–Jumat, pukul ${OPEN}–${CLOSE}.</p>
+        <p class="form-hint">Layanan Senin–Jumat, pukul ${OPEN}–${CLOSE}. ${rooms.length ? `Ruangan terbesar menampung ${biggest().capacity} orang.` : ''}</p>
       </form>
       ${explainer()}`);
     document.querySelector('#search-form').addEventListener('submit', e => {
@@ -159,6 +159,33 @@
   }
 
   // ---------- 2. Hasil pencarian ----------
+  const biggest = () => rooms.reduce((a, r) => (r.capacity > a.capacity ? r : a), rooms[0] || { capacity: 0, name: '-' });
+
+  // Q3.08 (B1): semua ruangan terlalu kecil → jelaskan penyebabnya, jangan sarankan ganti jam.
+  function capacityPage(q) {
+    const big = biggest();
+    const fitQ = { ...q, peserta: String(big.capacity) };
+    setPage('Hasil pencarian', `${stepper(2)}<a class="back-link" href="#/?${qs(q)}">← Ubah pencarian</a>
+      <section class="page-head">
+        <span class="eyebrow">Hasil pencarian</span>
+        <h1>Tidak ada ruangan untuk ${esc(q.peserta)} orang</h1>
+        <p class="query-chip">${whenText(q)} <a href="#/?${qs(q)}">Ubah</a></p>
+      </section>
+      <section class="empty-box capacity-box" id="capacity-box">
+        <strong>Ruangan terbesar di DSI menampung ${big.capacity} orang (${esc(big.name)}).</strong>
+        <p>Masalahnya ada di jumlah peserta, bukan jam atau tanggal. Mengganti jam atau tanggal tidak akan memunculkan ruangan.</p>
+        <p class="sugg-label">Yang bisa kamu lakukan:</p>
+        <ul class="capacity-options">
+          <li>Jika pesertamu sebenarnya ${big.capacity} orang atau kurang, ubah jumlah peserta.</li>
+          <li>Untuk kegiatan lebih dari ${big.capacity} orang, tanyakan langsung ke TU DSI. RuangKita belum bisa mengajukan beberapa ruangan sekaligus.</li>
+        </ul>
+        <div class="capacity-actions">
+          <a class="button-primary" href="#/?${qs(q)}">Ubah jumlah peserta</a>
+          <a class="button-secondary" href="#/hasil?${qs(fitQ)}">Lihat ruangan untuk ${big.capacity} orang</a>
+        </div>
+      </section>`);
+  }
+
   function suggestions(q) {
     const dur = toMin(q.selesai) - toMin(q.mulai);
     const want = toMin(q.mulai);
@@ -191,6 +218,7 @@
 
   function results(q) {
     if (!validQuery(q)) { home(q); return; }
+    if (Number(q.peserta) > biggest().capacity) { capacityPage(q); return; }
     const all = rooms.map(r => evaluate(r, q)).filter(r => r.fits && r.room.id !== q.kecuali);
     const groups = [
       { key: 'open', title: 'Bisa diajukan ke TU', desc: 'Tidak ada kuliah dan belum ada yang mengajukan. Tetap perlu persetujuan TU sebelum dipakai.', items: all.filter(r => r.state === 'open') },
